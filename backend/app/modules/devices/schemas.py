@@ -87,6 +87,19 @@ class HeartbeatRequest(BaseModel):
     # System uptime
     uptime_seconds: int | None = None
 
+    # GPU capability
+    gpu_available: bool | None = None
+    gpu_name: str | None = None
+    gpu_memory_mb: int | None = None
+
+    # AI runtime
+    ai_runtime: str | None = None
+    ai_models: list[str] | None = None
+
+    # Energy / Battery
+    battery_percent: float | None = None
+    is_charging: bool | None = None
+
 
 class HeartbeatResponse(BaseModel):
     status: str
@@ -115,6 +128,19 @@ class LatestMetrics(BaseModel):
 
     # System uptime
     uptime_seconds: int | None = None
+
+    # GPU capability
+    gpu_available: bool | None = None
+    gpu_name: str | None = None
+    gpu_memory_mb: int | None = None
+
+    # AI runtime
+    ai_runtime: str | None = None
+    ai_models: list[str] | None = None
+
+    # Energy / Battery
+    battery_percent: float | None = None
+    is_charging: bool | None = None
 
     created_at: datetime | None = None
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import Sidebar from "../components/Sidebar";
+import { useSidebar } from "../context/SidebarContext";
 import {
   UploadCloud,
   FileText,
@@ -9,6 +10,7 @@ import {
   Clock,
   RefreshCw,
   Send,
+  Download,
 } from "lucide-react";
 
 type Device = {
@@ -43,6 +45,7 @@ function formatBytes(bytes: number) {
 }
 
 export default function Upload() {
+  const { open } = useSidebar();
   const [devices, setDevices] = useState<Device[]>([]);
   const [selectedDevice, setSelectedDevice] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -74,9 +77,12 @@ export default function Upload() {
         (device) => device.status === "online"
       );
 
-      if (firstOnline) {
-        setSelectedDevice(firstOnline.id);
-      }
+      setSelectedDevice((prev) => {
+        if (prev && deviceList.some((d) => d.id === prev)) {
+          return prev;
+        }
+        return firstOnline ? firstOnline.id : "";
+      });
     } catch (err) {
       console.error(err);
       setError("Unable to load devices.");
@@ -233,6 +239,24 @@ export default function Upload() {
     }
   }
 
+  async function handleDownloadFile(transfer: Transfer) {
+    try {
+      const res = await api.get(`/api/v1/transfers/${transfer.id}/file`, {
+        responseType: "blob",
+      });
+      const blobUrl = URL.createObjectURL(res.data);
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = transfer.file_name;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(blobUrl);
+    } catch (err) {
+      console.error("Failed to download transfer", err);
+    }
+  }
+
   function getStatusBadge(status: string) {
     switch (status) {
       case "completed":
@@ -244,8 +268,8 @@ export default function Upload() {
         );
       case "transferring":
         return (
-          <span className="flex items-center gap-1 rounded-md bg-blue-500/10 border border-blue-500/20 px-2.5 py-1 text-[11px] font-medium text-blue-400 animate-pulse">
-            <RefreshCw className="h-3 w-3 animate-spin" />
+          <span className="flex items-center gap-1 rounded-md bg-zinc-800 border border-zinc-700 px-2.5 py-1 text-[11px] font-medium text-zinc-300 animate-pulse">
+            <RefreshCw className="h-3 w-3 animate-spin text-zinc-300" />
             Transferring
           </span>
         );
@@ -265,7 +289,7 @@ export default function Upload() {
         );
       default:
         return (
-          <span className="rounded-md bg-slate-800 px-2.5 py-1 text-[11px] text-slate-400">
+          <span className="rounded-md bg-zinc-800 px-2.5 py-1 text-[11px] text-zinc-400">
             {status}
           </span>
         );
@@ -273,18 +297,25 @@ export default function Upload() {
   }
 
   return (
-    <div className="page-bg flex min-h-screen text-slate-100">
+    <div className="page-bg flex min-h-screen text-zinc-100">
       <Sidebar />
 
-      <main className="flex-1 p-6 md:p-10 md:ml-64">
+      <main
+        className={`flex-1 p-6 md:p-10 transition-all duration-300 ease-in-out ${
+          open ? "md:ml-64" : "md:ml-0 pl-14 md:pl-16"
+        }`}
+      >
         <div className="relative z-10 mx-auto max-w-4xl animate-fadeIn">
           {/* HEADER */}
           <div>
+            <div className="flex items-center gap-2 mb-1">
+              <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">Direct Delivery</span>
+            </div>
             <h1 className="text-2xl font-bold tracking-tight text-white">
               Transfer File to Device
             </h1>
 
-            <p className="mt-1 text-xs text-slate-400">
+            <p className="mt-1 text-xs text-zinc-400">
               Directly push files from your browser to a target device agent.
             </p>
           </div>
@@ -298,7 +329,7 @@ export default function Upload() {
             <div>
               <label
                 htmlFor="photo-upload"
-                className="text-xs font-medium uppercase tracking-wider text-slate-400"
+                className="text-xs font-medium uppercase tracking-wider text-zinc-400"
               >
                 1. Select File
               </label>
@@ -306,8 +337,8 @@ export default function Upload() {
               <div
                 className={`mt-2.5 rounded-xl border-2 border-dashed p-8 text-center transition-all duration-200 ${
                   dragOver
-                    ? "border-blue-500/60 bg-blue-500/5"
-                    : "border-slate-700/80 bg-slate-900/40 hover:border-slate-600"
+                    ? "border-zinc-500 bg-zinc-900/50"
+                    : "border-white/10 bg-[#070709] hover:border-white/20"
                 }`}
                 onDragOver={(e) => {
                   e.preventDefault();
@@ -316,17 +347,17 @@ export default function Upload() {
                 onDragLeave={() => setDragOver(false)}
                 onDrop={handleDrop}
               >
-                <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-blue-500/10 text-blue-400 border border-blue-500/20">
+                <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-[#0d0d10] text-zinc-300 border border-white/5">
                   <UploadCloud className="h-5 w-5" />
                 </div>
 
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-zinc-400">
                   Drag & drop your file here, or
                 </p>
 
                 <label
                   htmlFor="photo-upload"
-                  className="mt-2 inline-block cursor-pointer rounded-lg bg-slate-800 px-3.5 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-slate-700 hover:text-white border border-slate-700"
+                  className="mt-2 inline-block cursor-pointer rounded-lg bg-zinc-850 px-3.5 py-1.5 text-xs font-medium text-zinc-200 transition hover:bg-zinc-800 hover:text-white border border-white/10"
                 >
                   Browse Files
                 </label>
@@ -339,13 +370,13 @@ export default function Upload() {
                 />
 
                 {file && (
-                  <div className="mt-4 inline-flex items-center gap-3 rounded-lg bg-slate-900 border border-slate-800 px-4 py-2.5 text-left">
-                    <FileText className="h-5 w-5 text-blue-400 shrink-0" />
+                  <div className="mt-4 inline-flex items-center gap-3 rounded-lg bg-black border border-white/5 px-4 py-2.5 text-left">
+                    <FileText className="h-5 w-5 text-zinc-300 shrink-0" />
                     <div className="min-w-0">
                       <p className="truncate text-xs font-semibold text-white max-w-xs">
                         {file.name}
                       </p>
-                      <p className="text-[11px] text-slate-400">
+                      <p className="text-[11px] text-zinc-400">
                         {formatBytes(file.size)}
                       </p>
                     </div>
@@ -358,14 +389,14 @@ export default function Upload() {
             <div className="mt-6">
               <label
                 htmlFor="target-device"
-                className="text-xs font-medium uppercase tracking-wider text-slate-400"
+                className="text-xs font-medium uppercase tracking-wider text-zinc-400"
               >
                 2. Target Device
               </label>
 
               {loadingDevices ? (
-                <div className="mt-2 flex h-10 items-center rounded-lg border border-slate-800 bg-slate-900 px-3.5 text-xs text-slate-400">
-                  <RefreshCw className="mr-2 h-3.5 w-3.5 animate-spin text-blue-400" />
+                <div className="mt-2 flex h-10 items-center rounded-lg border border-white/5 bg-[#070709] px-3.5 text-xs text-zinc-400">
+                  <RefreshCw className="mr-2 h-3.5 w-3.5 animate-spin text-zinc-400" />
                   Loading available devices...
                 </div>
               ) : (
@@ -377,7 +408,7 @@ export default function Upload() {
                       event.target.value
                     )
                   }
-                  className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-900 px-3.5 py-2.5 text-xs text-slate-100 outline-none transition focus:border-blue-500"
+                  className="mt-2 w-full rounded-lg border border-white/10 bg-[#070709] px-3.5 py-2.5 text-xs text-zinc-100 outline-none transition focus:border-zinc-500"
                 >
                   <option value="">
                     Select a device
@@ -423,11 +454,11 @@ export default function Upload() {
                 !file ||
                 !selectedDevice
               }
-              className="mt-6 flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-40"
+              className="mt-6 flex w-full items-center justify-center gap-2 rounded-lg bg-white px-4 py-2.5 text-xs font-semibold text-black shadow-sm transition-colors hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-40"
             >
               {uploading ? (
                 <>
-                  <RefreshCw className="h-4 w-4 animate-spin" />
+                  <RefreshCw className="h-4 w-4 animate-spin text-black" />
                   Sending File...
                 </>
               ) : (
@@ -448,14 +479,14 @@ export default function Upload() {
                   Transfer Activity
                 </h2>
 
-                <p className="mt-0.5 text-xs text-slate-400">
+                <p className="mt-0.5 text-xs text-zinc-400">
                   Recent files sent across your HomeMesh nodes
                 </p>
               </div>
 
               {loadingTransfers && (
-                <div className="flex items-center gap-1.5 text-xs text-slate-400">
-                  <RefreshCw className="h-3.5 w-3.5 animate-spin text-blue-400" />
+                <div className="flex items-center gap-1.5 text-xs text-zinc-400">
+                  <RefreshCw className="h-3.5 w-3.5 animate-spin text-zinc-400" />
                   Refreshing
                 </div>
               )}
@@ -464,27 +495,27 @@ export default function Upload() {
             <div className="mt-4 glass-card overflow-hidden rounded-xl">
               {transfers.length === 0 ? (
                 <div className="p-8 text-center">
-                  <FileText className="mx-auto h-8 w-8 text-slate-500" />
-                  <p className="mt-2 text-xs text-slate-400">
+                  <FileText className="mx-auto h-8 w-8 text-zinc-600" />
+                  <p className="mt-2 text-xs text-zinc-400">
                     No active file transfers found.
                   </p>
                 </div>
               ) : (
-                <div className="divide-y divide-slate-800/80">
+                <div className="divide-y divide-zinc-800/80">
                   {transfers.map((transfer) => (
                     <div
                       key={transfer.id}
-                      className="flex flex-col gap-3 p-4 transition hover:bg-slate-900/40 md:flex-row md:items-center md:justify-between"
+                      className="flex flex-col gap-3 p-4 transition hover:bg-zinc-900/40 md:flex-row md:items-center md:justify-between"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-800 text-slate-400">
-                          <FileText className="h-4 w-4 text-blue-400" />
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#070709] border border-zinc-800 text-zinc-300">
+                          <FileText className="h-4 w-4 text-zinc-300" />
                         </div>
                         <div className="min-w-0">
                           <p className="truncate text-xs font-semibold text-white">
                             {transfer.file_name}
                           </p>
-                          <p className="mt-0.5 text-[11px] text-slate-400">
+                          <p className="mt-0.5 text-[11px] text-zinc-400">
                             {formatBytes(transfer.file_size)}
                             {" · "}
                             Target: {transfer.target_device_name || "Unknown device"}
@@ -492,7 +523,17 @@ export default function Upload() {
                         </div>
                       </div>
 
-                      {getStatusBadge(transfer.status)}
+                      <div className="flex items-center gap-2.5">
+                        {getStatusBadge(transfer.status)}
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadFile(transfer)}
+                          className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[#09090b] px-2.5 py-1 text-[11px] text-zinc-200 hover:bg-zinc-800"
+                        >
+                          <Download className="h-3 w-3" />
+                          View / Save
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>

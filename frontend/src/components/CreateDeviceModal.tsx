@@ -43,11 +43,11 @@ export default function CreateDeviceModal({
   }
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 px-4 backdrop-blur-sm">
-      <div className="w-full max-w-md rounded-xl border border-slate-700 bg-[#0f172a] p-6 text-slate-100 shadow-2xl animate-fadeIn">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 px-4 backdrop-blur-sm">
+      <div className="w-full max-w-md rounded-xl border border-white/10 bg-[#0d0d10] p-6 text-zinc-100 shadow-2xl animate-fadeIn">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-500/10 text-blue-400 border border-blue-500/20">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#070709] text-zinc-300 border border-white/5">
               <Laptop className="h-4 w-4" />
             </div>
             <h2 className="text-lg font-semibold text-white">
@@ -58,18 +58,18 @@ export default function CreateDeviceModal({
           <button
             onClick={onClose}
             disabled={loading}
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white transition-colors"
+            className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-800 hover:text-white transition-colors"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <p className="mt-3 text-xs text-slate-400">
+        <p className="mt-3 text-xs text-zinc-400">
           Enter a friendly name for your device (e.g., "Workstation", "Home PC"). You will receive a pairing code in the next step.
         </p>
 
         <div className="mt-5">
-          <label className="text-xs font-medium uppercase tracking-wider text-slate-400">
+          <label className="text-xs font-medium uppercase tracking-wider text-zinc-400">
             Device Name
           </label>
 
@@ -84,7 +84,7 @@ export default function CreateDeviceModal({
             }}
             placeholder="e.g. Madhav-Desktop"
             disabled={loading}
-            className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-900 px-3.5 py-2.5 text-sm text-slate-100 outline-none placeholder:text-slate-500 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-colors"
+            className="mt-2 w-full rounded-lg border border-white/10 bg-[#070709] px-3.5 py-2.5 text-sm text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-zinc-500 focus:ring-1 focus:ring-zinc-500 transition-colors"
           />
         </div>
 
@@ -98,7 +98,7 @@ export default function CreateDeviceModal({
           <button
             onClick={onClose}
             disabled={loading}
-            className="rounded-lg border border-slate-700 px-4 py-2 text-xs font-medium text-slate-300 hover:bg-slate-800 transition-colors"
+            className="rounded-lg border border-white/10 bg-[#070709] px-4 py-2 text-xs font-medium text-zinc-300 hover:bg-zinc-800 transition-colors"
           >
             Cancel
           </button>
@@ -106,9 +106,9 @@ export default function CreateDeviceModal({
           <button
             onClick={createDevice}
             disabled={loading || !name.trim()}
-            className="flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50 transition-colors"
+            className="flex items-center gap-1.5 rounded-lg bg-white px-4 py-2 text-xs font-semibold text-black hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-50 transition-colors"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-4 w-4 text-black" />
             {loading ? "Creating..." : "Create Device"}
           </button>
         </div>

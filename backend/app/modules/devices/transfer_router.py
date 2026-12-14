@@ -1,4 +1,5 @@
 import os
+import shutil
 import uuid
 from datetime import datetime, timezone
 from uuid import UUID
@@ -20,7 +21,57 @@ from app.core.security.device_auth import get_current_device
 from app.infrastructure.database.dependencies import get_db
 from app.modules.devices import repository
 from app.modules.devices.models import Device
+from app.modules.devices.photo_model import DevicePhoto
+from app.modules.devices.router import PHOTO_STORAGE_ROOT
+from app.modules.devices.transfer_model import Transfer
 from app.modules.users.models import User
+
+IMAGE_EXTENSIONS = {
+    ".jpg",
+    ".jpeg",
+    ".png",
+    ".gif",
+    ".webp",
+    ".bmp",
+    ".tiff",
+}
+
+
+def sync_transfer_to_gallery(db: Session, transfer: Transfer, source_file_path: str) -> None:
+    """Copy an uploaded image transfer into PHOTO_STORAGE_ROOT and register it in device_photos."""
+    ext = os.path.splitext(transfer.file_name or "")[1].lower()
+    mime = (transfer.mime_type or "").lower()
+    if not (mime.startswith("image/") or ext in IMAGE_EXTENSIONS):
+        return
+    if not os.path.isfile(source_file_path):
+        return
+
+    virtual_path = f"/homemesh-transfers/{transfer.id}/{transfer.file_name}"
+    existing = db.query(DevicePhoto).filter(
+        DevicePhoto.device_id == transfer.target_device_id,
+        DevicePhoto.file_path == virtual_path,
+    ).first()
+    if existing is not None:
+        return
+
+    device_dir = os.path.join(PHOTO_STORAGE_ROOT, str(transfer.target_device_id))
+    os.makedirs(device_dir, exist_ok=True)
+
+    photo_filename = f"{uuid.uuid4()}{ext or '.jpg'}"
+    photo_dest = os.path.join(device_dir, photo_filename)
+    shutil.copy2(source_file_path, photo_dest)
+
+    photo = DevicePhoto(
+        device_id=transfer.target_device_id,
+        file_name=transfer.file_name,
+        file_path=virtual_path,
+        storage_path=os.path.relpath(photo_dest, PHOTO_STORAGE_ROOT),
+        file_size=transfer.file_size,
+        mime_type=transfer.mime_type or "image/jpeg",
+        modified_at=transfer.created_at or datetime.now(timezone.utc),
+    )
+    db.add(photo)
+    db.commit()
 
 
 router = APIRouter(
@@ -134,6 +185,8 @@ async def create_transfer(
         file_size=total_size,
         mime_type=file.content_type or "application/octet-stream",
     )
+
+    sync_transfer_to_gallery(db=db, transfer=transfer, source_file_path=destination)
 
     return {
         "id": transfer.id,
@@ -322,3 +375,50 @@ def complete_transfer(
         "id": transfer.id,
         "status": transfer.status,
     }
+
+
+# =========================================================
+# VIEW / DOWNLOAD TRANSFER FILE (WEBSITE USER)
+# =========================================================
+
+@router.get("/{transfer_id}/file")
+def get_transfer_file_for_user(
+    transfer_id: UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    transfer = repository.get_transfer(
+        db=db,
+        transfer_id=transfer_id,
+    )
+
+    if transfer is None or transfer.owner_id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Transfer not found.",
+        )
+
+    full_path = os.path.abspath(
+        os.path.join(
+            TRANSFER_STORAGE_ROOT,
+            transfer.file_path,
+        )
+    )
+
+    if not full_path.startswith(TRANSFER_STORAGE_ROOT + os.sep):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Invalid transfer path.",
+        )
+
+    if not os.path.isfile(full_path):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Transfer file not found on server.",
+        )
+
+    return FileResponse(
+        path=full_path,
+        media_type=transfer.mime_type or "application/octet-stream",
+        filename=transfer.file_name,
+    )

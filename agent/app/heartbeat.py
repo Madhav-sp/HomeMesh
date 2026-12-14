@@ -6,6 +6,7 @@ import psutil
 
 from app.client import send_heartbeat, send_storage
 from app.config import HEARTBEAT_INTERVAL
+from app.capability_detector import detect_capabilities
 
 
 # ---------------------------------------------------------
@@ -39,12 +40,19 @@ def collect_storage() -> list:
 
 
 # ---------------------------------------------------------
-# METRIC COLLECTION
+# METRIC COLLECTION (synchronous part)
 # ---------------------------------------------------------
 
-def collect_metrics() -> dict:
+def collect_base_metrics() -> dict:
     memory = psutil.virtual_memory()
-    disk = psutil.disk_usage("/")
+
+    try:
+        disk = psutil.disk_usage("/")
+    except OSError:
+        try:
+            disk = psutil.disk_usage("C:\\")
+        except OSError:
+            disk = None
 
     cpu_frequency = psutil.cpu_freq()
 
@@ -71,9 +79,9 @@ def collect_metrics() -> dict:
         "memory_total": memory.total,
 
         # Overall disk
-        "disk_percent": disk.percent,
-        "disk_used": disk.used,
-        "disk_total": disk.total,
+        "disk_percent": disk.percent if disk else None,
+        "disk_used": disk.used if disk else None,
+        "disk_total": disk.total if disk else None,
 
         # System
         "hostname": platform.node(),
@@ -97,10 +105,33 @@ async def heartbeat_loop(
 ):
     print("HomeMesh Agent started")
 
+    # Detect capabilities once at startup (avoid detection every heartbeat)
+    # but refresh periodically in case things change (e.g., Ollama starts up)
+    capabilities_cache: dict = {}
+    capabilities_refresh_interval = 5  # refresh every 5 heartbeats
+    capabilities_tick = 0
+
     while True:
         try:
+            # Refresh capabilities periodically
+            if capabilities_tick % capabilities_refresh_interval == 0:
+                try:
+                    capabilities_cache = await detect_capabilities()
+                    print(
+                        f"GPU: {capabilities_cache.get('gpu_name', 'None')} | "
+                        f"AI: {capabilities_cache.get('ai_runtime', 'None')} | "
+                        f"Models: {capabilities_cache.get('ai_models', [])}"
+                    )
+                except Exception as cap_exc:
+                    print(f"Capability detection error: {cap_exc}")
+
+            capabilities_tick += 1
+
             # Collect current metrics
-            metrics = collect_metrics()
+            metrics = collect_base_metrics()
+
+            # Merge capabilities into heartbeat payload
+            metrics.update(capabilities_cache)
 
             print("\nSending heartbeat...")
 
@@ -113,7 +144,7 @@ async def heartbeat_loop(
             )
 
             print(
-                f"Disk: {metrics['disk_percent']}%"
+                f"Disk: {metrics.get('disk_percent', 'N/A')}%"
             )
 
             print(
@@ -178,7 +209,7 @@ async def heartbeat_loop(
                 for partition in storage:
                     print(
                         f"  {partition['mount_point']} "
-                        f"→ "
+                        f"-> "
                         f"{partition['usage_percent']}%"
                     )
 

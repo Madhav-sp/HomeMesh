@@ -14,8 +14,11 @@ from app.modules.devices.photo_router import router as photo_router
 from app.modules.devices.compute_router import router as compute_router
 
 from app.infrastructure.database.base import Base
-from app.infrastructure.database.session import engine
+from app.infrastructure.database.session import engine, SessionLocal
 from app.modules.devices.compute_model import ComputeJob
+from app.modules.devices.photo_replica_model import PhotoReplica  # noqa: F401 — ensures table creation
+from app.modules.devices.transfer_model import Transfer
+from app.modules.devices.transfer_router import TRANSFER_STORAGE_ROOT, sync_transfer_to_gallery
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -24,6 +27,16 @@ async def lifespan(app: FastAPI):
         Base.metadata.create_all(bind=engine)
     except Exception as exc:
         logger.warning(f"Could not auto-create tables: {exc}")
+
+    try:
+        import os
+        with SessionLocal() as db:
+            for transfer in db.query(Transfer).all():
+                src = os.path.abspath(os.path.join(TRANSFER_STORAGE_ROOT, transfer.file_path))
+                if src.startswith(TRANSFER_STORAGE_ROOT + os.sep):
+                    sync_transfer_to_gallery(db=db, transfer=transfer, source_file_path=src)
+    except Exception as exc:
+        logger.warning(f"Could not backfill image transfers to gallery: {exc}")
 
     monitor_task = asyncio.create_task(
         offline_monitor()
@@ -48,12 +61,22 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+extra_origins = [
+    origin.strip()
+    for origin in settings.cors_origins.split(",")
+    if origin.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:5173",
         "http://127.0.0.1:5173",
+        "http://localhost",
+        "http://127.0.0.1",
+        *extra_origins,
     ],
+    allow_origin_regex=r"^https://[a-zA-Z0-9-]+\.trycloudflare\.com$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -72,3 +95,8 @@ async def root():
     return {
         "message": f"Welcome to {settings.app_name}"
     }
+
+
+@app.get("/health", tags=["Health"])
+async def health():
+    return {"status": "ok"}

@@ -1,7 +1,10 @@
+from __future__ import annotations
 import uuid
+from datetime import datetime
+from typing import Optional
 
 from sqlalchemy import DateTime, ForeignKey, String, Text, func
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.infrastructure.database.base import Base
@@ -23,10 +26,19 @@ class ComputeJob(Base):
         index=True,
     )
 
-    target_device_id: Mapped[uuid.UUID] = mapped_column(
+    # nullable = auto-scheduler may fill this in
+    target_device_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("devices.id", ondelete="CASCADE"),
-        nullable=False,
+        nullable=True,
+        index=True,
+    )
+
+    # The actual device that ran the job (set when claimed)
+    execution_device_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("devices.id", ondelete="SET NULL"),
+        nullable=True,
         index=True,
     )
 
@@ -36,7 +48,7 @@ class ComputeJob(Base):
     )
 
     # Input parameters in JSON format
-    payload: Mapped[str | None] = mapped_column(
+    payload: Mapped[Optional[str]] = mapped_column(
         Text,
         nullable=True,
     )
@@ -44,32 +56,39 @@ class ComputeJob(Base):
     status: Mapped[str] = mapped_column(
         String(20),
         nullable=False,
-        default="pending",
+        default="queued",
     )
 
     # Result in JSON or string format
-    result: Mapped[str | None] = mapped_column(
+    result: Mapped[Optional[str]] = mapped_column(
         Text,
         nullable=True,
     )
 
-    error_message: Mapped[str | None] = mapped_column(
+    error_message: Mapped[Optional[str]] = mapped_column(
         Text,
         nullable=True,
     )
 
-    created_at: Mapped[DateTime] = mapped_column(
+    created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
         nullable=False,
     )
 
-    started_at: Mapped[DateTime | None] = mapped_column(
+    started_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True),
         nullable=True,
     )
 
-    completed_at: Mapped[DateTime | None] = mapped_column(
+    completed_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
+    # Lease timestamp: updated by agent while job is running
+    # Used by recovery to detect crashed jobs
+    lease_expires_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True),
         nullable=True,
     )

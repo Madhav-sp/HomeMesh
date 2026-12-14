@@ -4,19 +4,23 @@ import DeviceDetails from "./pages/DeviceDetails";
 import Login from "./pages/Login";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { AuthProvider } from "./context/AuthContext";
+import { SidebarProvider } from "./context/SidebarContext";
 import Register from "./pages/Register";
 import Upload from "./pages/Upload";
 import Photos from "./pages/Photos";
 import Files from "./pages/Files";
 import Compute from "./pages/Compute";
+import JoinNode from "./pages/JoinNode";
 
 function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
+      <SidebarProvider>
+        <BrowserRouter>
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
+          <Route path="/join" element={<JoinNode />} />
           <Route
             path="/"
             element={
@@ -67,6 +71,7 @@ function App() {
           />
         </Routes>
       </BrowserRouter>
+      </SidebarProvider>
     </AuthProvider>
   );
 }

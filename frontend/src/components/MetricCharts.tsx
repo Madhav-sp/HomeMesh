@@ -39,27 +39,27 @@ export default function MetricCharts({
   }));
 
   return (
-    <div className="mt-8 rounded-xl border border-slate-800 bg-[#151c28] p-6 shadow-sm">
+    <div className="mt-8 glass-card rounded-xl p-6 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className="text-base font-semibold text-white tracking-tight">
             Resource Usage
           </h2>
 
-          <p className="mt-0.5 text-xs text-slate-400">
+          <p className="mt-0.5 text-xs text-zinc-400">
             CPU, memory and disk usage historical metrics
           </p>
         </div>
 
-        <div className="flex rounded-lg bg-slate-900 p-1 border border-slate-800">
+        <div className="flex rounded-lg bg-[#070709] p-1 border border-zinc-800">
           {[5, 30, 60].map((minutes) => (
             <button
               key={minutes}
               onClick={() => onRangeChange(minutes)}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-all ${
                 range === minutes
-                  ? "bg-blue-600 text-white"
-                  : "text-slate-400 hover:text-slate-200"
+                  ? "bg-white text-black font-semibold shadow-sm"
+                  : "text-zinc-400 hover:text-zinc-200"
               }`}
             >
               {minutes === 60
@@ -72,7 +72,7 @@ export default function MetricCharts({
 
       {chartData.length === 0 ? (
         <div className="flex h-72 items-center justify-center">
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-zinc-500">
             No metrics recorded for this time range.
           </p>
         </div>
@@ -85,14 +85,14 @@ export default function MetricCharts({
             <LineChart data={chartData}>
               <CartesianGrid
                 strokeDasharray="3 3"
-                stroke="#2a374c"
-                strokeOpacity={0.4}
+                stroke="#27272a"
+                strokeOpacity={0.6}
               />
 
               <XAxis
                 dataKey="time"
                 tick={{
-                  fill: "#94a3b8",
+                  fill: "#71717a",
                   fontSize: 11,
                 }}
               />
@@ -100,7 +100,7 @@ export default function MetricCharts({
               <YAxis
                 domain={[0, 100]}
                 tick={{
-                  fill: "#94a3b8",
+                  fill: "#71717a",
                   fontSize: 11,
                 }}
                 tickFormatter={(value) => `${value}%`}
@@ -108,10 +108,10 @@ export default function MetricCharts({
 
               <Tooltip
                 contentStyle={{
-                  backgroundColor: "#0f172a",
-                  border: "1px solid #334155",
+                  backgroundColor: "#09090b",
+                  border: "1px solid #27272a",
                   borderRadius: "8px",
-                  color: "#f8fafc",
+                  color: "#ffffff",
                 }}
                 formatter={(value) =>
                   `${Number(value).toFixed(1)}%`
@@ -123,7 +123,7 @@ export default function MetricCharts({
               <Line
                 type="monotone"
                 dataKey="CPU"
-                stroke="#3b82f6"
+                stroke="#e4e4e7"
                 strokeWidth={2}
                 dot={false}
               />
@@ -149,4 +149,5 @@ export default function MetricCharts({
       )}
     </div>
   );
-}
+}
+

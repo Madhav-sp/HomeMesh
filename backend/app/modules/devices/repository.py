@@ -225,7 +225,7 @@ def sync_device_photos(
     # ---------------------------------------------------------
 
     for file_path, photo in existing_photos.items():
-        if file_path not in current_paths:
+        if file_path not in current_paths and not file_path.startswith("/homemesh-transfers/"):
             db.delete(photo)
 
     # ---------------------------------------------------------

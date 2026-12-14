@@ -156,7 +156,15 @@ def process_heartbeat(
     cpu_threads: int | None,
     cpu_frequency_mhz: float | None,
     uptime_seconds: int | None,
+    gpu_available: bool | None = None,
+    gpu_name: str | None = None,
+    gpu_memory_mb: int | None = None,
+    ai_runtime: str | None = None,
+    ai_models: list[str] | None = None,
+    battery_percent: float | None = None,
+    is_charging: bool | None = None,
 ) -> Device:
+    import json as _json
 
     heartbeat = Heartbeat(
         device_id=device.id,
@@ -179,6 +187,19 @@ def process_heartbeat(
 
         # System
         uptime_seconds=uptime_seconds,
+
+        # GPU
+        gpu_available=gpu_available,
+        gpu_name=gpu_name,
+        gpu_memory_mb=gpu_memory_mb,
+
+        # AI
+        ai_runtime=ai_runtime,
+        ai_models=_json.dumps(ai_models) if ai_models is not None else None,
+
+        # Energy / Battery
+        battery_percent=battery_percent,
+        is_charging=is_charging,
     )
 
     db.add(heartbeat)

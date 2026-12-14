@@ -12,6 +12,9 @@ import {
   HardDrive,
   Trash2,
   ChevronRight,
+  Zap,
+  Bot,
+  Sparkles,
 } from "lucide-react";
 
 type Device = {
@@ -22,10 +25,17 @@ type Device = {
   agent_version?: string | null;
   status: string;
   last_seen: string | null;
+  compute_enabled?: boolean;
+  server_enabled?: boolean;
   latest_metrics?: {
     cpu_percent: number | null;
     memory_percent: number | null;
     disk_percent: number | null;
+    gpu_available?: boolean;
+    gpu_name?: string | null;
+    gpu_memory_mb?: number | null;
+    ai_runtime?: string | null;
+    ai_models?: string[] | null;
   } | null;
 };
 
@@ -147,13 +157,13 @@ export default function DeviceCard({ device }: Props) {
             </div>
             <div>
               <div className="flex items-center gap-1.5">
-                <h2 className="text-base font-semibold tracking-tight text-white group-hover:text-blue-400 transition-colors">
+                <h2 className="text-base font-semibold tracking-tight text-white group-hover:text-zinc-200 transition-colors">
                   {device.name}
                 </h2>
-                <ChevronRight className="h-4 w-4 text-slate-500 group-hover:text-blue-400 transition-colors" />
+                <ChevronRight className="h-4 w-4 text-zinc-500 group-hover:text-zinc-200 transition-colors" />
               </div>
 
-              <p className="mt-0.5 text-xs text-slate-400">
+              <p className="mt-0.5 text-xs text-zinc-400">
                 {device.hostname || "Waiting for agent pairing"}
               </p>
             </div>
@@ -164,7 +174,7 @@ export default function DeviceCard({ device }: Props) {
               isOnline
                 ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
                 : isOffline
-                ? "bg-red-500/10 text-red-400 border-red-500/20"
+                ? "bg-zinc-900 text-zinc-400 border-white/10"
                 : "bg-amber-500/10 text-amber-400 border-amber-500/20"
             }`}
           >
@@ -173,7 +183,7 @@ export default function DeviceCard({ device }: Props) {
                 isOnline
                   ? "bg-emerald-400 animate-pulse"
                   : isOffline
-                  ? "bg-red-400"
+                  ? "bg-zinc-400"
                   : "bg-amber-400"
               }`}
             />
@@ -186,7 +196,7 @@ export default function DeviceCard({ device }: Props) {
         {/* Pending */}
         {isPending ? (
           <div className="mt-5">
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-zinc-400">
               This device has not been paired yet.
             </p>
 
@@ -195,7 +205,7 @@ export default function DeviceCard({ device }: Props) {
                 event.stopPropagation();
                 setShowPairModal(true);
               }}
-              className="mt-3 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition-all hover:bg-blue-500"
+              className="mt-3 rounded-lg bg-white px-4 py-2 text-xs font-semibold text-black shadow-md transition-all hover:bg-zinc-200"
             >
               Pair Device
             </button>
@@ -251,8 +261,34 @@ export default function DeviceCard({ device }: Props) {
               />
             </div>
 
+            {/* GPU / AI capability badges */}
+            {(device.latest_metrics?.gpu_available || device.latest_metrics?.ai_runtime) && (
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {device.latest_metrics?.gpu_available && (
+                  <span className="inline-flex items-center gap-1 rounded-md bg-zinc-900 border border-white/10 px-2 py-0.5 text-[10px] font-medium text-amber-300">
+                    <Zap className="h-3 w-3" />
+                    {device.latest_metrics.gpu_name || "GPU"}
+                    {device.latest_metrics.gpu_memory_mb && ` · ${Math.round(device.latest_metrics.gpu_memory_mb / 1024)}GB`}
+                  </span>
+                )}
+                {device.latest_metrics?.ai_runtime && (
+                  <span className="inline-flex items-center gap-1 rounded-md bg-zinc-900 border border-white/10 px-2 py-0.5 text-[10px] font-medium text-emerald-300">
+                    <Bot className="h-3 w-3" />
+                    {device.latest_metrics.ai_runtime}
+                  </span>
+                )}
+                {device.latest_metrics?.ai_models && device.latest_metrics.ai_models.length > 0 && (
+                  <span className="inline-flex items-center gap-1 rounded-md bg-zinc-900 border border-white/10 px-2 py-0.5 text-[10px] font-medium text-zinc-300">
+                    <Sparkles className="h-3 w-3 text-zinc-400" />
+                    {device.latest_metrics.ai_models.slice(0, 2).join(", ")}
+                    {device.latest_metrics.ai_models.length > 2 && ` +${device.latest_metrics.ai_models.length - 2}`}
+                  </span>
+                )}
+              </div>
+            )}
+
             {/* Info & Footer Actions */}
-            <div className="mt-4 flex items-center justify-between border-t border-slate-800/80 pt-3 text-xs text-slate-400">
+            <div className="mt-4 flex items-center justify-between border-t border-white/5 pt-3 text-xs text-zinc-400">
               <span className="truncate max-w-[140px]">{device.os || "Unknown OS"}</span>
 
               <div className="flex items-center gap-3">
@@ -261,7 +297,7 @@ export default function DeviceCard({ device }: Props) {
                   onClick={handleDelete}
                   disabled={deleting}
                   title="Remove device"
-                  className="rounded p-1 text-slate-400 hover:bg-red-500/10 hover:text-red-400 transition-colors"
+                  className="rounded p-1 text-zinc-400 hover:bg-rose-500/10 hover:text-rose-400 transition-colors"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
@@ -302,19 +338,19 @@ function MetricBar({
   const color = getMetricColor(safeValue, alert);
 
   return (
-    <div className="rounded-lg bg-slate-900/60 border border-slate-800/60 p-2.5">
-      <div className="flex items-center justify-between text-[10px] font-medium uppercase tracking-wider text-slate-400">
+    <div className="rounded-lg bg-[#070709] border border-white/5 p-2.5">
+      <div className="flex items-center justify-between text-[10px] font-medium uppercase tracking-wider text-zinc-400">
         <span>{label}</span>
         {icon}
       </div>
 
-      <p className={`mt-1 text-base font-bold ${alert ? "text-amber-400" : "text-slate-100"}`}>
+      <p className={`mt-1 text-base font-bold ${alert ? "text-amber-400" : "text-white"}`}>
         {hasValue ? `${safeValue.toFixed(1)}${suffix}` : "—"}
       </p>
 
       {/* Progress bar */}
       {hasValue && (
-        <div className="mt-2 h-1 overflow-hidden rounded-full bg-slate-800">
+        <div className="mt-2 h-1 overflow-hidden rounded-full bg-zinc-850">
           <div
             className="h-full rounded-full transition-all duration-500 ease-out"
             style={{

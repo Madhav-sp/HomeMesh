@@ -38,6 +38,57 @@ services:
       timeout: 5s
       retries: 5
 
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: homemesh-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+    environment:
+      APP_NAME: HomeMesh API
+      APP_VERSION: 0.1.0
+      APP_ENV: production
+      HOST: 0.0.0.0
+      PORT: 8000
+      DATABASE_URL: postgresql+psycopg://homemesh:homemesh@postgres:5432/homemesh_dev
+      REDIS_URL: redis://redis:6379
+      LOG_LEVEL: INFO
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-homemesh-demo-secret-key-change-me}
+      JWT_ALGORITHM: HS256
+      JWT_ACCESS_TOKEN_EXPIRE_MINUTES: 1440
+
+    ports:
+      - "8000:8000"
+
+    volumes:
+      - backend-storage:/app/storage
+
+  web:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/web.Dockerfile
+    container_name: homemesh-web
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "8088:80"
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: homemesh-tunnel
+    restart: unless-stopped
+    depends_on:
+      - web
+    command: tunnel --no-autoupdate --url http://web:80
+
 volumes:
   postgres-data:
   redis-data:
+  backend-storage:

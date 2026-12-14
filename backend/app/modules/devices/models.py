@@ -81,6 +81,18 @@ class Device(Base):
     
     device_token_hash: Mapped[str | None] = mapped_column(
     String(255),
-    nullable=True, 
+    nullable=True,
     )
-    
+
+    # Capability flags
+    compute_enabled: Mapped[bool] = mapped_column(
+        nullable=False,
+        default=True,
+        server_default="true",
+    )
+
+    server_enabled: Mapped[bool] = mapped_column(
+        nullable=False,
+        default=True,
+        server_default="true",
+    )

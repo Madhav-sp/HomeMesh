@@ -17,13 +17,17 @@ def test_create_user():
             return_value=None,
         ) as mock_get,
         patch(
+            "app.modules.users.service.hash_password",
+            return_value="fake_hash",
+        ),
+        patch(
             "app.modules.users.service.repository.create",
         ) as mock_create,
     ):
         create_user(
             db=db,
             email="test@example.com",
-            password_hash="fake_hash",
+            password="secret_password",
         )
 
         mock_get.assert_called_once_with(
@@ -55,7 +59,7 @@ def test_duplicate_email_rejected():
             create_user(
                 db=db,
                 email="test@example.com",
-                password_hash="fake_hash",
+                password="secret_password",
             )
 
         mock_create.assert_not_called()

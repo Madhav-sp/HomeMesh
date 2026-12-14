@@ -91,12 +91,21 @@ def list_devices(
         owner_id=current_user.id,
     )
 
+    import json as _json
+
     response = []
 
     for device, heartbeat in devices:
         metrics = None
 
         if heartbeat:
+            ai_models = None
+            if heartbeat.ai_models:
+                try:
+                    ai_models = _json.loads(heartbeat.ai_models)
+                except Exception:
+                    ai_models = []
+
             metrics = {
                 "cpu_percent": heartbeat.cpu_percent,
                 "memory_percent": heartbeat.memory_percent,
@@ -105,6 +114,15 @@ def list_devices(
                 "disk_percent": heartbeat.disk_percent,
                 "disk_used": heartbeat.disk_used,
                 "disk_total": heartbeat.disk_total,
+                "cpu_cores": heartbeat.cpu_cores,
+                "cpu_threads": heartbeat.cpu_threads,
+                "cpu_frequency_mhz": heartbeat.cpu_frequency_mhz,
+                "uptime_seconds": heartbeat.uptime_seconds,
+                "gpu_available": heartbeat.gpu_available,
+                "gpu_name": heartbeat.gpu_name,
+                "gpu_memory_mb": heartbeat.gpu_memory_mb,
+                "ai_runtime": heartbeat.ai_runtime,
+                "ai_models": ai_models,
                 "created_at": heartbeat.created_at,
             }
 
@@ -119,6 +137,8 @@ def list_devices(
                 "last_seen": device.last_seen,
                 "created_at": device.created_at,
                 "updated_at": device.updated_at,
+                "compute_enabled": device.compute_enabled,
+                "server_enabled": device.server_enabled,
                 "latest_metrics": metrics,
             }
         )
@@ -234,6 +254,13 @@ def heartbeat(
         cpu_threads=data.cpu_threads,
         cpu_frequency_mhz=data.cpu_frequency_mhz,
         uptime_seconds=data.uptime_seconds,
+        gpu_available=data.gpu_available,
+        gpu_name=data.gpu_name,
+        gpu_memory_mb=data.gpu_memory_mb,
+        ai_runtime=data.ai_runtime,
+        ai_models=data.ai_models,
+        battery_percent=data.battery_percent,
+        is_charging=data.is_charging,
     )
 
     return HeartbeatResponse(
