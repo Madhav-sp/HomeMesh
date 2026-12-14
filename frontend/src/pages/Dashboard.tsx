@@ -17,6 +17,10 @@ import {
   Image,
   Bot,
   Activity,
+  Sparkles,
+  Shield,
+  GitBranch,
+  ArrowUpRight,
 } from "lucide-react";
 
 // ─────────────────────────────────────────────────────────
@@ -388,7 +392,15 @@ export default function Dashboard() {
               </p>
             </div>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Link
+                to="/join"
+                className="flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-xs font-semibold text-emerald-300 transition-colors hover:bg-emerald-500/20 shadow-sm"
+              >
+                <Sparkles className="h-4 w-4" />
+                Connect Phone
+              </Link>
+
               <Link
                 to="/upload"
                 className="flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-[#0d0d10] px-3.5 py-2 text-xs font-medium text-zinc-200 transition-colors hover:bg-zinc-800 hover:text-white shadow-sm"
@@ -426,6 +438,57 @@ export default function Dashboard() {
 
           {!loading && !error && (
             <>
+              {/* Quick Actions Strip */}
+              <div className="mb-6 grid gap-3 sm:grid-cols-3">
+                <Link
+                  to="/upload"
+                  className="glass-card glass-card-hover group rounded-xl p-4 flex items-center justify-between transition-all"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-sky-500/20 bg-sky-500/10 text-sky-400">
+                      <Shield className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-semibold text-white">Drop &amp; Protect Files</p>
+                      <p className="text-[11px] text-zinc-400">Send to all devices or Private Vault</p>
+                    </div>
+                  </div>
+                  <ArrowUpRight className="h-4 w-4 text-zinc-500 group-hover:text-white transition-colors" />
+                </Link>
+
+                <Link
+                  to="/compute"
+                  className="glass-card glass-card-hover group rounded-xl p-4 flex items-center justify-between transition-all"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-emerald-500/20 bg-emerald-500/10 text-emerald-400">
+                      <Activity className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-semibold text-white">Smart Mesh Compute</p>
+                      <p className="text-[11px] text-zinc-400">Auto-picks fastest healthy device</p>
+                    </div>
+                  </div>
+                  <ArrowUpRight className="h-4 w-4 text-zinc-500 group-hover:text-white transition-colors" />
+                </Link>
+
+                <Link
+                  to="/join"
+                  className="glass-card glass-card-hover group rounded-xl p-4 flex items-center justify-between transition-all"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-amber-500/20 bg-amber-500/10 text-amber-400">
+                      <GitBranch className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-semibold text-white">Join Phone or Laptop</p>
+                      <p className="text-[11px] text-zinc-400">1-tap Android APK or browser node</p>
+                    </div>
+                  </div>
+                  <ArrowUpRight className="h-4 w-4 text-zinc-500 group-hover:text-white transition-colors" />
+                </Link>
+              </div>
+
               {/* Summary Cards */}
               <div className="mb-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
                 {summaryCards.map((card) => {

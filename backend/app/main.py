@@ -12,11 +12,14 @@ from app.modules.users.router import router as user_router
 from app.modules.devices.transfer_router import router as transfer_router
 from app.modules.devices.photo_router import router as photo_router
 from app.modules.devices.compute_router import router as compute_router
+from app.modules.devices.advanced_router import router as mesh_router
 
 from app.infrastructure.database.base import Base
 from app.infrastructure.database.session import engine, SessionLocal
 from app.modules.devices.compute_model import ComputeJob
+from app.modules.devices.ghost_model import GhostVaultFile, GhostShard  # noqa: F401
 from app.modules.devices.photo_replica_model import PhotoReplica  # noqa: F401 — ensures table creation
+from app.modules.devices.swarm_model import SwarmPipeline  # noqa: F401
 from app.modules.devices.transfer_model import Transfer
 from app.modules.devices.transfer_router import TRANSFER_STORAGE_ROOT, sync_transfer_to_gallery
 
@@ -25,6 +28,10 @@ async def lifespan(app: FastAPI):
     logger.info("Starting HomeMesh API")
     try:
         Base.metadata.create_all(bind=engine)
+        from sqlalchemy import text
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE heartbeats ADD COLUMN IF NOT EXISTS battery_percent DOUBLE PRECISION"))
+            conn.execute(text("ALTER TABLE heartbeats ADD COLUMN IF NOT EXISTS is_charging BOOLEAN"))
     except Exception as exc:
         logger.warning(f"Could not auto-create tables: {exc}")
 
@@ -89,6 +96,7 @@ app.include_router(devices_router)
 app.include_router(transfer_router)
 app.include_router(photo_router)
 app.include_router(compute_router)
+app.include_router(mesh_router)
 
 @app.get("/", tags=["Root"])
 async def root():

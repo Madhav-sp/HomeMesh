@@ -11,6 +11,10 @@ import {
   RefreshCw,
   Send,
   Download,
+  Lock,
+  Radio,
+  Laptop,
+  ShieldCheck,
 } from "lucide-react";
 
 type Device = {
@@ -52,6 +56,8 @@ export default function Upload() {
   const [dragOver, setDragOver] = useState(false);
 
   const [transfers, setTransfers] = useState<Transfer[]>([]);
+  const [vaultFiles, setVaultFiles] = useState<any[]>([]);
+  const [deliveryMode, setDeliveryMode] = useState<"single" | "all" | "vault">("single");
 
   const [loadingDevices, setLoadingDevices] = useState(true);
   const [uploading, setUploading] = useState(false);
@@ -95,11 +101,13 @@ export default function Upload() {
     try {
       setLoadingTransfers(true);
 
-      const response = await api.get(
-        "/api/v1/transfers"
-      );
+      const [txRes, vaultRes] = await Promise.all([
+        api.get("/api/v1/transfers"),
+        api.get("/api/v1/mesh/ghost").catch(() => ({ data: [] })),
+      ]);
 
-      setTransfers(response.data);
+      setTransfers(txRes.data);
+      setVaultFiles(Array.isArray(vaultRes.data) ? vaultRes.data : []);
     } catch (err) {
       console.error(err);
     } finally {
@@ -156,70 +164,92 @@ export default function Upload() {
       return;
     }
 
-    if (!selectedDevice) {
-      setError("Please select a target device.");
-      return;
-    }
-
-    const targetDevice = devices.find(
-      (device) => device.id === selectedDevice
-    );
-
-    if (!targetDevice) {
-      setError("Selected device was not found.");
-      return;
-    }
-
-    if (targetDevice.status !== "online") {
-      setError(
-        "The selected device is offline."
-      );
-      return;
-    }
-
     if (file.size > 100 * 1024 * 1024) {
-      setError(
-        "File must be smaller than 100 MB."
-      );
+      setError("File must be smaller than 100 MB.");
       return;
     }
 
     try {
       setUploading(true);
 
-      const formData = new FormData();
-
-      formData.append(
-        "device_id",
-        selectedDevice
-      );
-
-      formData.append(
-        "file",
-        file
-      );
-
-      const response = await api.post(
-        "/api/v1/transfers",
-        formData,
-        {
-          headers: {
-            "Content-Type":
-              "multipart/form-data",
-          },
+      if (deliveryMode === "vault") {
+        if (file.size > 10 * 1024 * 1024) {
+          setError("Private Vault Mode supports files up to 10 MB.");
+          return;
         }
-      );
+        const vaultForm = new FormData();
+        vaultForm.append("file", file);
+        vaultForm.append("threshold_k", "2");
+        vaultForm.append("total_n", "3");
+        const res = await api.post("/api/v1/mesh/ghost/upload", vaultForm, {
+          headers: { "Content-Type": "multipart/form-data" },
+        });
+        setSuccess(
+          `"${res.data.file_name}" protected safely across ${res.data.total_n} mesh devices.`
+        );
+      } else if (deliveryMode === "all") {
+        const onlineList = devices.filter((d) => d.status === "online");
+        if (onlineList.length === 0) {
+          setError("No online devices available right now.");
+          return;
+        }
+        await Promise.all(
+          onlineList.map((dev) => {
+            const fd = new FormData();
+            fd.append("device_id", dev.id);
+            fd.append("file", file);
+            return api.post("/api/v1/transfers", fd, {
+              headers: { "Content-Type": "multipart/form-data" },
+            });
+          })
+        );
+        setSuccess(
+          `"${file.name}" broadcast to all ${onlineList.length} online devices.`
+        );
+      } else {
+        if (!selectedDevice) {
+          setError("Please select a target device.");
+          return;
+        }
 
-      setSuccess(
-        `"${response.data.file_name}" queued for delivery to ${targetDevice.name}.`
-      );
+        const targetDevice = devices.find(
+          (device) => device.id === selectedDevice
+        );
+
+        if (!targetDevice) {
+          setError("Selected device was not found.");
+          return;
+        }
+
+        if (targetDevice.status !== "online") {
+          setError("The selected device is offline.");
+          return;
+        }
+
+        const formData = new FormData();
+        formData.append("device_id", selectedDevice);
+        formData.append("file", file);
+
+        const response = await api.post(
+          "/api/v1/transfers",
+          formData,
+          {
+            headers: {
+              "Content-Type": "multipart/form-data",
+            },
+          }
+        );
+
+        setSuccess(
+          `"${response.data.file_name}" queued for delivery to ${targetDevice.name}.`
+        );
+      }
 
       setFile(null);
 
-      const input =
-        document.getElementById(
-          "photo-upload"
-        ) as HTMLInputElement | null;
+      const input = document.getElementById(
+        "photo-upload"
+      ) as HTMLInputElement | null;
 
       if (input) {
         input.value = "";
@@ -254,6 +284,24 @@ export default function Upload() {
       URL.revokeObjectURL(blobUrl);
     } catch (err) {
       console.error("Failed to download transfer", err);
+    }
+  }
+
+  async function handleDownloadVault(vf: any) {
+    try {
+      const res = await api.get(`/api/v1/mesh/ghost/${vf.id}/reconstruct`, {
+        responseType: "blob",
+      });
+      const blobUrl = URL.createObjectURL(res.data);
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = vf.file_name;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(blobUrl);
+    } catch (err: any) {
+      setError(err?.response?.data?.detail || "Unable to restore file right now.");
     }
   }
 
@@ -385,13 +433,77 @@ export default function Upload() {
               </div>
             </div>
 
-            {/* DEVICE */}
+            {/* DELIVERY MODE */}
             <div className="mt-6">
+              <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">
+                2. Delivery &amp; Protection Mode
+              </p>
+
+              <div className="mt-2.5 grid gap-2.5 sm:grid-cols-3">
+                <button
+                  type="button"
+                  onClick={() => setDeliveryMode("single")}
+                  className={`rounded-xl border p-3 text-left transition-all ${
+                    deliveryMode === "single"
+                      ? "border-white/40 bg-white/10 text-white"
+                      : "border-white/10 bg-[#070709] text-zinc-400 hover:border-white/20"
+                  }`}
+                >
+                  <div className="flex items-center gap-2 text-xs font-semibold text-white">
+                    <Laptop className="h-3.5 w-3.5 text-zinc-300" />
+                    Single Device
+                  </div>
+                  <p className="mt-1 text-[11px] text-zinc-400">
+                    Send directly to one chosen device.
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setDeliveryMode("all")}
+                  className={`rounded-xl border p-3 text-left transition-all ${
+                    deliveryMode === "all"
+                      ? "border-sky-400/50 bg-sky-500/10 text-white"
+                      : "border-white/10 bg-[#070709] text-zinc-400 hover:border-white/20"
+                  }`}
+                >
+                  <div className="flex items-center gap-2 text-xs font-semibold text-white">
+                    <Radio className="h-3.5 w-3.5 text-sky-400" />
+                    Send to All Devices
+                  </div>
+                  <p className="mt-1 text-[11px] text-zinc-400">
+                    Instant drop to every online phone &amp; PC.
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setDeliveryMode("vault")}
+                  className={`rounded-xl border p-3 text-left transition-all ${
+                    deliveryMode === "vault"
+                      ? "border-emerald-400/50 bg-emerald-500/10 text-white"
+                      : "border-white/10 bg-[#070709] text-zinc-400 hover:border-white/20"
+                  }`}
+                >
+                  <div className="flex items-center gap-2 text-xs font-semibold text-white">
+                    <Lock className="h-3.5 w-3.5 text-emerald-400" />
+                    Private Vault
+                  </div>
+                  <p className="mt-1 text-[11px] text-zinc-400">
+                    Splits file across devices; safe even if one is lost.
+                  </p>
+                </button>
+              </div>
+            </div>
+
+            {/* DEVICE (for Single Device mode) */}
+            {deliveryMode === "single" && (
+            <div className="mt-5">
               <label
                 htmlFor="target-device"
                 className="text-xs font-medium uppercase tracking-wider text-zinc-400"
               >
-                2. Target Device
+                3. Target Device
               </label>
 
               {loadingDevices ? (
@@ -431,6 +543,7 @@ export default function Upload() {
                 </select>
               )}
             </div>
+            )}
 
             {/* ERROR */}
             {error && (
@@ -452,19 +565,23 @@ export default function Upload() {
               disabled={
                 uploading ||
                 !file ||
-                !selectedDevice
+                (deliveryMode === "single" && !selectedDevice)
               }
               className="mt-6 flex w-full items-center justify-center gap-2 rounded-lg bg-white px-4 py-2.5 text-xs font-semibold text-black shadow-sm transition-colors hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-40"
             >
               {uploading ? (
                 <>
                   <RefreshCw className="h-4 w-4 animate-spin text-black" />
-                  Sending File...
+                  {deliveryMode === "vault" ? "Securing in Vault..." : "Sending File..."}
                 </>
               ) : (
                 <>
-                  <Send className="h-4 w-4" />
-                  Send File to Device Agent
+                  {deliveryMode === "vault" ? <Lock className="h-4 w-4" /> : <Send className="h-4 w-4" />}
+                  {deliveryMode === "vault"
+                    ? "Protect File in Private Vault"
+                    : deliveryMode === "all"
+                    ? "Send to All Online Devices"
+                    : "Send File to Device Agent"}
                 </>
               )}
             </button>
@@ -540,6 +657,41 @@ export default function Upload() {
               )}
             </div>
           </section>
+
+          {vaultFiles.length > 0 && (
+            <section className="mt-8 animate-fadeIn">
+              <h2 className="text-base font-semibold tracking-tight text-white flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 text-emerald-400" />
+                Private Vault Files
+              </h2>
+              <p className="mt-0.5 text-xs text-zinc-400">
+                Split across your devices—automatically restored whenever you download.
+              </p>
+              <div className="mt-3 glass-card overflow-hidden rounded-xl divide-y divide-zinc-800/80">
+                {vaultFiles.map((vf) => (
+                  <div
+                    key={vf.id}
+                    className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-white">{vf.file_name}</p>
+                      <p className="mt-0.5 text-[11px] text-zinc-400">
+                        {formatBytes(vf.file_size)} · Protected across {vf.total_n} devices ({vf.available_shards} ready)
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadVault(vf)}
+                      className="inline-flex items-center gap-1.5 rounded-md bg-white px-3 py-1.5 text-[11px] font-semibold text-black hover:bg-zinc-200"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      Download
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
         </div>
       </main>
     </div>

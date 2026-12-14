@@ -8,8 +8,10 @@ import android.app.Service;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.net.Uri;
+import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Environment;
 import android.os.IBinder;
@@ -131,6 +133,20 @@ public class NodeService extends Service {
                     hb.put("platform", osName);
                     hb.put("uptime_seconds", uptimeSec);
                     hb.put("gpu_available", false);
+
+                    Intent batIntent = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+                    if (batIntent != null) {
+                        int level = batIntent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+                        int scale = batIntent.getIntExtra(BatteryManager.EXTRA_SCALE, -1);
+                        int status = batIntent.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+                        if (level >= 0 && scale > 0) {
+                            double batPct = Math.round((level * 1000.0) / scale) / 10.0;
+                            hb.put("battery_percent", batPct);
+                        }
+                        boolean charging = status == BatteryManager.BATTERY_STATUS_CHARGING
+                                || status == BatteryManager.BATTERY_STATUS_FULL;
+                        hb.put("is_charging", charging);
+                    }
 
                     HttpHelper.requestJson(
                             "POST",
@@ -305,6 +321,28 @@ public class NodeService extends Service {
                                 "{}"
                         );
                         log("Saved (" + bytes + " B) -> " + savedWhere);
+                    }
+
+                    // Pull assigned Ghost Shards locally
+                    String shardResp = HttpHelper.requestJson(
+                            "GET",
+                            baseUrl + "/api/v1/mesh/ghost/shards/pending",
+                            deviceToken,
+                            null
+                    );
+                    JSONArray pendingShards = new JSONArray(shardResp);
+                    File ghostDir = new File(getFilesDir(), "ghost_shards");
+                    for (int i = 0; i < pendingShards.length(); i++) {
+                        JSONObject s = pendingShards.getJSONObject(i);
+                        String shardId = s.getString("id");
+                        int shardIdx = s.getInt("shard_index");
+                        File shardFile = new File(ghostDir, shardId + "_s" + shardIdx + ".bin");
+                        long sBytes = HttpHelper.downloadToFile(
+                                baseUrl + "/api/v1/mesh/ghost/shards/" + shardId + "/download",
+                                deviceToken,
+                                shardFile
+                        );
+                        log("Ghost Shard #" + shardIdx + " cached (" + sBytes + " B)");
                     }
                 } catch (InterruptedException ie) {
                     break;

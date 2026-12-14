@@ -15,6 +15,7 @@ import {
   Download,
   Eye,
   X,
+  Lock,
 } from "lucide-react";
 
 type DeviceOption = {
@@ -49,6 +50,7 @@ export default function Files() {
   const [devices, setDevices] = useState<DeviceOption[]>([]);
   const [selectedDeviceId, setSelectedDeviceId] = useState<string>("");
   const [transfers, setTransfers] = useState<TransferItem[]>([]);
+  const [vaultFiles, setVaultFiles] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewName, setPreviewName] = useState<string>("");
@@ -110,8 +112,12 @@ export default function Files() {
         const url = selectedDeviceId
           ? `/api/v1/transfers?device_id=${selectedDeviceId}`
           : "/api/v1/transfers";
-        const res = await api.get(url);
+        const [res, vaultRes] = await Promise.all([
+          api.get(url),
+          api.get("/api/v1/mesh/ghost").catch(() => ({ data: [] })),
+        ]);
         setTransfers(res.data);
+        setVaultFiles(Array.isArray(vaultRes.data) ? vaultRes.data : []);
       } catch (err) {
         console.error("Failed to load transfers", err);
       } finally {
@@ -300,6 +306,57 @@ export default function Files() {
             </div>
           )}
 
+          {vaultFiles.length > 0 && (
+            <section className="mt-10">
+              <div className="mb-3 flex items-center gap-2">
+                <Lock className="h-4 w-4 text-emerald-400" />
+                <h2 className="text-base font-semibold text-white">Private Vault Files</h2>
+                <span className="text-xs text-zinc-400">
+                  · Safely split across multiple devices
+                </span>
+              </div>
+              <div className="overflow-hidden rounded-xl glass-card divide-y divide-zinc-800/60">
+                {vaultFiles.map((vf) => (
+                  <div
+                    key={vf.id}
+                    className="flex flex-col gap-3 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-white">{vf.file_name}</p>
+                      <p className="mt-0.5 text-[11px] text-zinc-400">
+                        {formatBytes(vf.file_size)} · {vf.available_shards} of {vf.total_n} devices online
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          const res = await api.get(`/api/v1/mesh/ghost/${vf.id}/reconstruct`, {
+                            responseType: "blob",
+                          });
+                          const url = URL.createObjectURL(res.data);
+                          const a = document.createElement("a");
+                          a.href = url;
+                          a.download = vf.file_name;
+                          document.body.appendChild(a);
+                          a.click();
+                          document.body.removeChild(a);
+                          URL.revokeObjectURL(url);
+                        } catch (err) {
+                          console.error("Vault restore failed", err);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-md bg-white px-3 py-1.5 text-[11px] font-semibold text-black hover:bg-zinc-200"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      Download
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
           {previewUrl && (
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm">
               <div className="relative max-h-[90vh] w-full max-w-3xl overflow-hidden rounded-xl border border-white/10 bg-[#0d0d10] p-4 shadow-2xl">
@@ -331,6 +388,57 @@ export default function Files() {
                 )}
               </div>
             </div>
+          )}
+
+          {vaultFiles.length > 0 && (
+            <section className="mt-10">
+              <div className="mb-3 flex items-center gap-2">
+                <Lock className="h-4 w-4 text-emerald-400" />
+                <h2 className="text-base font-semibold text-white">Private Vault Files</h2>
+                <span className="text-xs text-zinc-400">
+                  · Safely split across multiple devices
+                </span>
+              </div>
+              <div className="overflow-hidden rounded-xl glass-card divide-y divide-zinc-800/60">
+                {vaultFiles.map((vf) => (
+                  <div
+                    key={vf.id}
+                    className="flex flex-col gap-3 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-white">{vf.file_name}</p>
+                      <p className="mt-0.5 text-[11px] text-zinc-400">
+                        {formatBytes(vf.file_size)} · {vf.available_shards} of {vf.total_n} devices online
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          const res = await api.get(`/api/v1/mesh/ghost/${vf.id}/reconstruct`, {
+                            responseType: "blob",
+                          });
+                          const url = URL.createObjectURL(res.data);
+                          const a = document.createElement("a");
+                          a.href = url;
+                          a.download = vf.file_name;
+                          document.body.appendChild(a);
+                          a.click();
+                          document.body.removeChild(a);
+                          URL.revokeObjectURL(url);
+                        } catch (err) {
+                          console.error("Vault restore failed", err);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-md bg-white px-3 py-1.5 text-[11px] font-semibold text-black hover:bg-zinc-200"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      Download
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </section>
           )}
         </div>
       </main>

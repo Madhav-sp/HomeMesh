@@ -159,6 +159,7 @@ export default function Compute() {
   const [pool, setPool] = useState<ComputePool | null>(null);
   const [devices, setDevices] = useState<DeviceOption[]>([]);
   const [jobs, setJobs] = useState<ComputeJobItem[]>([]);
+  const [turboRuns, setTurboRuns] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [tab, setTab] = useState<"create" | "pool" | "history">("create");
@@ -206,8 +207,12 @@ export default function Compute() {
 
   async function loadJobs() {
     try {
-      const res = await api.get("/api/v1/compute/jobs");
+      const [res, swarmRes] = await Promise.all([
+        api.get("/api/v1/compute/jobs"),
+        api.get("/api/v1/mesh/swarm").catch(() => ({ data: [] })),
+      ]);
       setJobs(res.data);
+      setTurboRuns(Array.isArray(swarmRes.data) ? swarmRes.data : []);
     } catch (err) {
       console.error("Failed to load compute jobs", err);
     } finally {
@@ -256,6 +261,23 @@ export default function Compute() {
     setSubmitting(true);
 
     try {
+      if (selectedDeviceId === "all_parallel") {
+        await api.post("/api/v1/mesh/swarm/run", {
+          title:
+            jobType === "prime_count"
+              ? `Parallel Prime Sweep (${primeN.toLocaleString()})`
+              : "Parallel Mesh Workload",
+          input_text:
+            jobType === "hash_calc"
+              ? hashText
+              : "HomeMesh parallel multi-device compute execution across connected phones and laptops.",
+          pipeline_type: jobType === "prime_count" ? "prime_sweep" : "text_analytics",
+        });
+        await loadJobs();
+        setTab("history");
+        return;
+      }
+
       const body: any = {
         job_type: jobType,
         payload: buildPayload(),
@@ -385,7 +407,8 @@ export default function Compute() {
                       onChange={(e) => setSelectedDeviceId(e.target.value)}
                       className="w-full rounded-lg border border-zinc-800 bg-[#070709] px-3.5 py-2 text-xs text-zinc-100 outline-none focus:border-zinc-500"
                     >
-                      <option value="auto">⚡ Auto Select (Best Available)</option>
+                      <option value="auto">⚡ Smart Auto-Select (Load, Battery &amp; Health)</option>
+                      <option value="all_parallel">🚀 Run Across All Devices (Turbo Parallel)</option>
                       {devices.map((d) => (
                         <option key={d.id} value={d.id}>
                           {d.name} — {d.status}
@@ -809,6 +832,38 @@ export default function Compute() {
                   Live
                 </span>
               </div>
+
+              {turboRuns.length > 0 && (
+                <div className="space-y-2.5">
+                  {turboRuns.slice(0, 3).map((run) => (
+                    <div
+                      key={run.id}
+                      className="glass-card rounded-xl p-4 border-emerald-500/20 space-y-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <Zap className="h-4 w-4 text-amber-400" />
+                          <span className="text-xs font-semibold text-white">{run.title}</span>
+                        </div>
+                        <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+                          {run.status === "completed"
+                            ? `Completed${run.speedup_factor ? ` · ${run.speedup_factor}x faster` : ""}`
+                            : "Running across devices..."}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-zinc-400">
+                        Split into {run.map_tasks?.length || 0} parallel parts across{" "}
+                        {Array.from(new Set((run.map_tasks || []).map((t: any) => t.device_name))).join(", ")}
+                      </p>
+                      {run.final_result?.total_primes_counted && (
+                        <p className="text-xs font-mono text-emerald-300">
+                          Total Primes Found: {run.final_result.total_primes_counted.toLocaleString()}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
 
               {loading ? (
                 <div className="flex h-48 items-center justify-center rounded-xl glass-card">

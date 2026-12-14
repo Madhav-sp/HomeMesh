@@ -14,7 +14,7 @@ COPY app ./app
 COPY migrations ./migrations
 COPY alembic.ini ./alembic.ini
 
-RUN mkdir -p /app/storage/photos /app/storage/transfers
+RUN mkdir -p /app/storage/photos /app/storage/transfers /app/storage/ghost_shards
 
 EXPOSE 8000
 

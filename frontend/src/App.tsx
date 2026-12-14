@@ -11,6 +11,7 @@ import Photos from "./pages/Photos";
 import Files from "./pages/Files";
 import Compute from "./pages/Compute";
 import JoinNode from "./pages/JoinNode";
+import MeshLab from "./pages/MeshLab";
 
 function App() {
   return (
@@ -66,6 +67,14 @@ function App() {
             element={
               <ProtectedRoute>
                 <Compute />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/mesh-lab"
+            element={
+              <ProtectedRoute>
+                <MeshLab />
               </ProtectedRoute>
             }
           />

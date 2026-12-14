@@ -141,6 +141,18 @@ export default function JoinNode() {
         }
         const diskPercent = Math.round((diskUsed / Math.max(diskTotal, 1)) * 1000) / 10;
 
+        let batteryPercent: number | null = null;
+        let isCharging: boolean | null = null;
+        try {
+          if ((navigator as any).getBattery) {
+            const bat = await (navigator as any).getBattery();
+            batteryPercent = Math.round(bat.level * 1000) / 10;
+            isCharging = Boolean(bat.charging);
+          }
+        } catch {
+          // Best-effort battery API
+        }
+
         await axios.post(
           `/api/v1/devices/${deviceId}/heartbeat`,
           {
@@ -159,6 +171,8 @@ export default function JoinNode() {
             platform: navigator.platform || "Web",
             uptime_seconds: Math.floor((Date.now() - startedAtRef.current) / 1000),
             gpu_available: false,
+            battery_percent: batteryPercent,
+            is_charging: isCharging,
           },
           { headers: { Authorization: `Bearer ${deviceToken}` } }
         );
@@ -294,6 +308,19 @@ export default function JoinNode() {
             ]);
           }
           addLog(`Transfer completed: ${transfer.file_name}`);
+        }
+
+        const shardRes = await axios.get("/api/v1/mesh/ghost/shards/pending", {
+          headers: { Authorization: `Bearer ${deviceToken}` },
+        });
+        const pendingShards = Array.isArray(shardRes.data) ? shardRes.data : [];
+        for (const shard of pendingShards) {
+          if (cancelled) break;
+          await axios.get(`/api/v1/mesh/ghost/shards/${shard.id}/download`, {
+            headers: { Authorization: `Bearer ${deviceToken}` },
+            responseType: "arraybuffer",
+          });
+          addLog(`Ghost Shard #${shard.shard_index} synced (${shard.shard_size} B)`);
         }
       } catch (err: any) {
         if (!cancelled) {
